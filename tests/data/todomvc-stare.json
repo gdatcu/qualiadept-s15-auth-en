@@ -1,0 +1,14 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "https://demo.playwright.dev",
+      "localStorage": [
+        {
+          "name": "react-todos",
+          "value": "[{\"id\":\"1\",\"title\":\"Buy milk\",\"completed\":true},{\"id\":\"2\",\"title\":\"Call the bank\",\"completed\":false}]"
+        }
+      ]
+    }
+  ]
+}
