@@ -1,0 +1,66 @@
+name: S15 verify (Quick)
+on:
+  push:
+    branches: [ci/verify-s15]
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm install
+        run: npm install 2>&1 | tee install.txt; exit ${PIPESTATUS[0]}
+      - name: versions
+        run: |
+          { node -v; npx playwright --version; npx tsc -v; } 2>&1 | tee versions.txt
+      - name: playwright install
+        run: npx playwright install --with-deps
+      - name: check:hygiene
+        continue-on-error: true
+        run: set -o pipefail; npm run check:hygiene 2>&1 | tee hygiene.txt
+      - name: typecheck
+        continue-on-error: true
+        run: set -o pipefail; npm run typecheck 2>&1 | tee typecheck.txt
+      - name: list
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npx playwright test --list 2>&1 | tee list.txt
+          { echo '--- task-tracker-chromium'; npx playwright test --list --project=task-tracker-chromium | tail -n 4
+            echo '--- tema'; npx playwright test --list --project=tema
+            echo '--- global'; npx playwright test --list -c playwright.global.config.ts | tail -n 4
+          } 2>&1 | tee list-extra.txt
+      - name: tests (live)
+        continue-on-error: true
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results.json
+        run: set -o pipefail; npx playwright test --reporter=list,json 2>&1 | tee tests.txt
+      - name: tests (globalSetup config)
+        continue-on-error: true
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results-global.json
+        run: set -o pipefail; npx playwright test -c playwright.global.config.ts --reporter=list,json 2>&1 | tee tests-global.txt
+      - name: tests (local copy v1.3)
+        continue-on-error: true
+        env:
+          BASE_URL: http://localhost:3000
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results-local.json
+        run: set -o pipefail; npx playwright test --project=task-tracker-chromium --project=s15-exemple --reporter=list,json 2>&1 | tee tests-local.txt
+      - name: report
+        if: always()
+        run: node .github/s15-report.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: s15-results
+          path: |
+            *.txt
+            results*.json
+            test-results/
+          retention-days: 7
